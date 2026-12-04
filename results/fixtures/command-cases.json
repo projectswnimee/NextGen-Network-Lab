@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "fixture": true,
+  "run_id": "FIXTURE_command_boundaries",
+  "note": "Artificial integer timestamps for accounting tests; these are not measured RTTs.",
+  "deadline_ms": 200,
+  "timeout_ms": 1000,
+  "cases": [
+    {"seq": 0, "send_mono_ns": 1000000000, "ack_mono_ns": 1200000000, "expected_outcome": "on_time", "expected_rtt_ms": 200},
+    {"seq": 1, "send_mono_ns": 2000000000, "ack_mono_ns": 2201000000, "expected_outcome": "late", "expected_rtt_ms": 201},
+    {"seq": 2, "send_mono_ns": 3000000000, "ack_mono_ns": null, "expected_outcome": "timeout", "expected_rtt_ms": null},
+    {"seq": 3, "send_mono_ns": 4000000000, "ack_mono_ns": 5001000000, "expected_outcome": "timeout", "expected_rtt_ms": null}
+  ]
+}

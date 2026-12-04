@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="630" viewBox="0 0 1180 630">
+<defs><style>text{font-family:Arial,sans-serif;fill:#16324f}.title{font-size:26px;font-weight:bold}.label{font-size:19px;font-weight:bold}.small{font-size:17px}.box{fill:#eaf7ef;stroke:#298452;stroke-width:2}.pending{fill:#fff5df;stroke:#ac741d;stroke-width:2;stroke-dasharray:8 5}.line{stroke:#298452;stroke-width:4;fill:none}.future{stroke:#ac741d;stroke-width:3;stroke-dasharray:8 5;fill:none}</style><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#298452" stroke-width="2"/></marker></defs>
+<rect width="1180" height="630" fill="white"/>
+<text x="35" y="43" class="title">Verified routed testbed — 4 December 2026</text>
+<text x="35" y="76" class="small">Two powered Pi4s; real traffic, live bandwidth control and reboot recovery tested</text>
+<rect x="35" y="125" width="260" height="180" rx="12" class="box"/>
+<text x="53" y="157" class="label">G3: nextgen-pi3</text>
+<text x="53" y="189" class="small">Raspberry Pi4 B Rev1.4</text>
+<text x="53" y="220" class="small">Wi-Fi: 10.77.10.142/24</text>
+<text x="53" y="250" class="small">Gateway: 10.77.10.1</text>
+<text x="53" y="281" class="small">Command + sensor + bulk</text>
+<rect x="435" y="125" width="310" height="180" rx="12" class="box"/>
+<text x="453" y="157" class="label">C1: nextgen-pi4</text>
+<text x="453" y="189" class="small">Pi4 hotspot / router / controller</text>
+<text x="453" y="220" class="small">wlan0: 10.77.10.1/24</text>
+<text x="453" y="250" class="small">eth0: 10.77.20.1/24</text>
+<text x="453" y="281" class="small">RTT collector UDP5010</text>
+<rect x="875" y="125" width="270" height="180" rx="12" class="box"/>
+<text x="893" y="157" class="label">Windows11 laptop</text>
+<text x="893" y="189" class="small">Ethernet receiver</text>
+<text x="893" y="220" class="small">10.77.20.2/24</text>
+<text x="893" y="250" class="small">UDP5005 command/ACK</text>
+<text x="893" y="278" class="small">UDP5006 sensor; TCP5001 bulk</text>
+<path d="M295 217 L429 217 M745 217 L869 217" class="line" marker-end="url(#arrow)"/>
+<text x="319" y="189" class="small">Wi-Fi</text><text x="764" y="189" class="small">Ethernet</text>
+<text x="310" y="246" class="small">2.4GHz</text><text x="763" y="246" class="small">1Gbit/s</text>
+<text x="35" y="349" class="label">Subnet A: 10.77.10.0/24</text><text x="670" y="349" class="label">Subnet B: 10.77.20.0/24</text>
+<text x="35" y="382" class="small">SSID: NextGen-Lab • DHCP .100–.150 • IPv4 routing, no Internet/NAT on hotspot</text>
+<text x="35" y="413" class="small">Laptop return route: 10.77.10.0/24 via 10.77.20.1 on Ethernet</text>
+<rect x="35" y="451" width="295" height="95" rx="10" class="pending"/>
+<text x="53" y="483" class="label">G1 / G2 — pending lab join</text><text x="53" y="516" class="small">Need power + lab Wi-Fi profiles</text>
+<text x="370" y="480" class="small">Final acceptance: all three generators + C1 powered together</text>
+<text x="370" y="513" class="small">Live HTB cap: 10Mbit/s during experiments; removed on completion</text>
+<text x="35" y="588" class="small">Keep USB-C power connected. Laptop Wi-Fi Internet is separate from the experiment path.</text>
+</svg>

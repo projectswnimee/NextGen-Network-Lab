@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="710" viewBox="0 0 1200 710">
+<defs><style>text{font-family:Arial,sans-serif;fill:#17324d}.title{font-size:25px;font-weight:bold}.label{font-size:19px;font-weight:bold}.small{font-size:16px}.active{fill:#eaf6ee;stroke:#28794b;stroke-width:2}.prepared{fill:#f3f5f8;stroke:#68798a;stroke-width:2;stroke-dasharray:7 5}.solid{fill:none;stroke:#28794b;stroke-width:3}.dashed{fill:none;stroke:#68798a;stroke-width:3;stroke-dasharray:7 5}</style></defs>
+<rect width="1200" height="710" fill="white"/>
+<text x="30" y="42" class="title">NextGen lab — all generators individually prepared</text>
+<text x="30" y="74" class="small">4 December 2026 • separate routed tests completed • simultaneous three-generator test still pending</text>
+<text x="30" y="116" class="label">Wi-Fi subnet A: 10.77.10.0/24</text>
+<rect x="30" y="145" width="285" height="115" rx="10" class="active"/>
+<text x="48" y="176" class="label">G1: nextgen-pi1</text><text x="48" y="204" class="small">Last lab address: 10.77.10.110/24</text><text x="48" y="232" class="small">Powered for this preparation stage</text>
+<rect x="30" y="285" width="285" height="115" rx="10" class="prepared"/>
+<text x="48" y="316" class="label">G2: nextgen-pi2</text><text x="48" y="344" class="small">Last lab address: 10.77.10.124/24</text><text x="48" y="372" class="small">Prepared; safely shut down</text>
+<rect x="30" y="425" width="285" height="115" rx="10" class="prepared"/>
+<text x="48" y="456" class="label">G3: nextgen-pi3</text><text x="48" y="484" class="small">Last lab address: 10.77.10.142/24</text><text x="48" y="512" class="small">Prepared; safely shut down</text>
+<rect x="455" y="260" width="310" height="185" rx="10" class="active"/>
+<text x="473" y="292" class="label">C1: nextgen-pi4</text><text x="473" y="322" class="small">Fourth Pi4: hotspot/router/controller</text><text x="473" y="352" class="small">wlan0: 10.77.10.1/24</text><text x="473" y="382" class="small">eth0: 10.77.20.1/24</text><text x="473" y="412" class="small">RTT UDP5010; live HTB during runs</text>
+<rect x="910" y="260" width="260" height="185" rx="10" class="active"/>
+<text x="928" y="292" class="label">Windows11 receiver</text><text x="928" y="322" class="small">Ethernet: 10.77.20.2/24</text><text x="928" y="352" class="small">Command UDP5005</text><text x="928" y="382" class="small">Sensor UDP5006</text><text x="928" y="412" class="small">Bulk TCP5001</text>
+<path d="M315 202 L455 310" class="solid"/><path d="M315 342 L455 350 M315 482 L455 390" class="dashed"/><path d="M765 350 L910 350" class="solid"/>
+<text x="340" y="184" class="small">NextGen-Lab</text><text x="800" y="323" class="small">Ethernet</text><text x="803" y="379" class="small">1Gbit/s</text>
+<text x="785" y="486" class="label">Subnet B: 10.77.20.0/24</text>
+<text x="30" y="585" class="small">Client gateway: 10.77.10.1 • laptop return route: 10.77.10.0/24 via 10.77.20.1</text>
+<text x="30" y="617" class="small">Solid links: powered pair at handover. Dashed links: configured generators awaiting power.</text>
+<text x="30" y="649" class="small">DHCP addresses are last verified values; refresh leases before each run. Keep USB-C power connected.</text>
+<text x="30" y="681" class="small">Four simultaneous power connections are required for the final combined acceptance test.</text>
+</svg>

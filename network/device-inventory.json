@@ -1,0 +1,39 @@
+{
+  "observed_utc": "2026-12-04T17:45:03.812442+00:00",
+  "devices": [
+    {
+      "hostname": "nextgen-pi1",
+      "role": "G1",
+      "last_lab_ipv4": "10.77.10.110",
+      "powered_at_handover": true,
+      "individually_tested": true
+    },
+    {
+      "hostname": "nextgen-pi2",
+      "role": "G2",
+      "last_lab_ipv4": "10.77.10.124",
+      "powered_at_handover": false,
+      "individually_tested": true
+    },
+    {
+      "hostname": "nextgen-pi3",
+      "role": "G3",
+      "last_lab_ipv4": "10.77.10.142",
+      "powered_at_handover": false,
+      "individually_tested": true
+    },
+    {
+      "hostname": "nextgen-pi4",
+      "role": "C1",
+      "wifi_ipv4": "10.77.10.1",
+      "ethernet_ipv4": "10.77.20.1",
+      "powered_at_handover": true,
+      "individually_tested": true
+    }
+  ],
+  "receiver_ipv4": "10.77.20.2",
+  "wifi_subnet": "10.77.10.0/24",
+  "ethernet_subnet": "10.77.20.0/24",
+  "simultaneous_acceptance": false,
+  "remaining": "Four simultaneous power connections; full combined run, team protocol approval and research/ML validation"
+}
