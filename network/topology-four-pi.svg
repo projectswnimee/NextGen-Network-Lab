@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#266b7a"/></marker></defs>
+<rect width="1200" height="740" fill="#f4f7fb"/><g font-family="Arial,sans-serif" fill="#183047">
+<text x="48" y="54" font-size="28" font-weight="bold">NextGen Network Lab · actual four-Pi topology</text>
+<text x="48" y="85" font-size="16">Verified simultaneous routed traffic: 5 December 2026 · Pi 5 replaced by Pi 4</text>
+<rect x="40" y="120" width="365" height="443" rx="18" fill="#e4f2f1" stroke="#83aaa6"/>
+<text x="64" y="153" font-size="18" font-weight="bold">Wi-Fi subnet: 10.77.10.0/24</text>
+<text x="64" y="180" font-size="15">SSID NextGen-Lab · 2.4 GHz · WPA2</text>
+<g fill="white" stroke="#83aaa6"><rect x="64" y="208" width="316" height="91" rx="10"/><rect x="64" y="318" width="316" height="91" rx="10"/><rect x="64" y="428" width="316" height="91" rx="10"/></g>
+<g font-size="17" font-weight="bold"><text x="82" y="237">G1 · nextgen-pi1 · Pi 4</text><text x="82" y="347">G2 · nextgen-pi2 · Pi 4</text><text x="82" y="457">G3 · nextgen-pi3 · Pi 4</text></g>
+<g font-size="15"><text x="82" y="264">wlan0: 10.77.10.110/24</text><text x="82" y="285">Wi-Fi client / traffic generator</text><text x="82" y="374">wlan0: 10.77.10.124/24</text><text x="82" y="395">Wi-Fi client / traffic generator</text><text x="82" y="484">wlan0: 10.77.10.142/24</text><text x="82" y="505">Wi-Fi client / traffic generator</text></g>
+<g stroke="#266b7a" stroke-width="2.5" fill="none" marker-end="url(#arrow)"><path d="M380 254H430V340H470"/><path d="M380 364H470"/><path d="M380 474H430V388H470"/></g>
+<rect x="470" y="224" width="294" height="280" rx="16" fill="white" stroke="#266b7a" stroke-width="2"/>
+<text x="490" y="257" font-size="20" font-weight="bold">C1 · nextgen-pi4 · Pi 4</text><g font-size="16"><text x="490" y="290">Hotspot / router / controller</text><text x="490" y="322">wlan0: 10.77.10.1/24</text><text x="490" y="349">eth0: 10.77.20.1/24</text><text x="490" y="384">DHCP + IPv4 forwarding</text><text x="490" y="411">HTB cap: 10 Mbit/s</text><text x="490" y="438">Fixed / reactive / experimental ML</text><text x="490" y="475" fill="#516b80">RTT reports: UDP 5010</text></g>
+<rect x="798" y="224" width="362" height="280" rx="16" fill="#eaf0fb" stroke="#91a8cc"/>
+<text x="820" y="258" font-size="18" font-weight="bold">Ethernet subnet: 10.77.20.0/24</text><text x="820" y="300" font-size="20" font-weight="bold">Windows 11 laptop receiver</text><g font-size="16"><text x="820" y="335">Ethernet: 10.77.20.2/24</text><text x="820" y="364">Realtek PCIe GbE · 1 Gbit/s link</text><text x="820" y="396">Command echo + sensor logging</text><text x="820" y="423">iPerf2 TCP server + laptop training</text><text x="820" y="457">Return route: 10.77.10.0/24</text><text x="820" y="481">via controller 10.77.20.1</text></g>
+<path d="M764 366H798" stroke="#266b7a" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="40" y="590" width="1120" height="115" rx="12" fill="white" stroke="#ccd5df"/>
+<g font-size="16"><text x="62" y="618">Traffic path: generators → Wi-Fi → C1 routing/shaping → Ethernet cable → laptop. ACKs return in reverse.</text><text x="62" y="646">Laptop ports: command UDP 5005 · sensor UDP 5006 · bulk TCP 5001. Generator gateway: 10.77.10.1.</text><text x="62" y="674">Every Pi needs separate USB-C power + microSD. Lab DHCP IPs may change. No Internet/NAT on lab hotspot.</text></g>
+</g></svg>

@@ -1,16 +1,16 @@
 # NextGen Network Lab
 
-A Raspberry Pi testbed for mixed traffic generation, application RTT/delivery measurement, and fixed or reactive bandwidth control on a routed Wi-Fi/Ethernet path.
+A Raspberry Pi testbed for mixed traffic generation, application RTT/delivery measurement, and fixed, reactive or experimental ML bandwidth control on a routed Wi-Fi/Ethernet path.
 
 **Hardware:** three Raspberry Pi 4 generators, a fourth Pi 4 hotspot/router/controller, and a Windows 11 Ethernet receiver. The original Pi 5 controller was replaced by a Pi 4. This Wi-Fi testbed does not implement a 5G radio network.
 
 ## Verified status
 
-As of **4 December 2026**, all three generators and the controller have been configured and individually tested. Each generator passed 14 automated checks, real routed traffic, and reboot/reconnect checks. Only two power connections were available, so generators were tested one at a time with the controller.
+As of **5 December 2026**, all four boards have passed simultaneous routed traffic and sampled power-health checks. Twelve 25-second data runs were collected with all three generators; 699 usable one-second device windows were split by whole runs into training (347), validation (171) and test (181).
 
-**Pending:** simultaneous four-board acceptance, final team approval of schema/experiment settings, repeated research experiments, and data/ML work. The current controller is a rule-based baseline; no ML or policy-performance improvement is claimed.
+The experimental random-forest RTT predictor was trained and exported with numerical parity. Held-out MAE was **7.77 ms**, compared with **7.48 ms** for persistence and **12.79 ms** for the training mean. It did not outperform persistence on MAE. Nine live policy comparisons and a separate engineering actuation test passed delivery/controller/health checks. Prediction replay, priority actuation, fallback and the read-only dashboard were verified. Burst-mode ML inputs were mostly unavailable, so it stayed in fixed fallback. Final team approval and the original repeated research protocol remain pending. No policy-performance improvement is claimed.
 
-![Network topology: powered pair and prepared generators](network/topology-prepared-all-generators.svg)
+![Verified four-Pi network topology](network/topology-four-pi.svg)
 
 ## Components
 
@@ -20,13 +20,15 @@ As of **4 December 2026**, all three generators and the controller have been con
 | Sensor | Periodic numbered UDP messages; separate send/receive records and unique-delivery accounting |
 | Bulk | iPerf **2.2.1**, TCP, with separate sender and receiver evidence |
 | RTT collector | Recent-window JSON reports, cumulative counters and collector-local receipt timestamps |
-| Controller | Fixed/reactive baseline, hold time, stale-report fallback and decision logs |
+| Controller | Fixed/reactive baselines and explicitly selected experimental RTT predictor; hold time, stale-input fallback and decision logs |
 | Actuator | Linux HTB/fq_codel classes on verified controller Ethernet, ownership guards and cleanup |
 | Telemetry | Actual kernel class/queue/byte samples and locally calculated rates |
 | Orchestration | Windows PowerShell/Python deployment, bounded controller execution, collection and validation |
 | Recovery | Persistent hotspot/DHCP/routing and generator reconnect timers |
+| ML | Causal ACK-batch features, disjoint whole-run splits, baselines, JSON forest export and replay checks |
+| Dashboard | Read-only localhost view of controller measurements, class floors, RTT and forecasts |
 
-Python application code uses the standard library. iPerf2 and Linux networking utilities are separate system tools.
+Pi application/inference code uses the standard library. Laptop training/plotting dependencies are pinned in requirements-ml.txt. iPerf2 and Linux networking utilities are separate system tools.
 
 ## Network and service contract
 
@@ -56,11 +58,11 @@ Python 3.10+ is required; the tested Pi image uses Python 3.13.5. From the repos
 python -m unittest discover -s tests -v
 ```
 
-These 14 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards and shaping reapplication. They are not network-performance measurements.
+These 19 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection and portable-model parity. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
 
 ## Hardware experiments
 
-The hardware launchers target the tested **Windows 11 laptop and Debian 13 Pi setup**. Read the [current handover](network/GENERATOR-PREPARATION.md) and [routed setup/recovery notes](network/ROUTED-HANDOVER.md) before changing settings. AP activation requires proven wired management and preserves existing Wi-Fi profiles.
+The hardware launchers target the tested **Windows 11 laptop and Debian 13 Pi setup**. Read the [four-board handover](network/FOUR-PI-HANDOVER-20261205.md), [hardware checklist](network/HARDWARE-CHECKLIST-20261205.md) and [routed setup/recovery notes](network/ROUTED-HANDOVER.md) before changing settings. AP activation requires proven wired management and preserves existing Wi-Fi profiles.
 
 You need powered and correctly identified boards, Python/iPerf2, your own SSH key access and verified host keys, a compatible Windows iPerf2 executable, and the documented scoped firewall/address/return-route setup. No private keys or Wi-Fi credentials are included here.
 
@@ -78,7 +80,9 @@ Script defaults match the original laptop. On another Windows development laptop
 python -m lab.routed --hosts 10.77.10.110 --controller 10.77.20.1 --receiver 10.77.20.2 --duration 15 --policy fixed --key "C:/path/to/your/private-key" --iperf "C:/path/to/iperf-2.2.1-win64.exe"
 ```
 
-The launcher runs command, sensor and bulk on each selected generator. Confirm another laptop's actual OS/config before applying Windows-specific commands. When all four boards can be powered, supply all three current generator addresses and verify combined operation; that acceptance run is still pending.
+The launcher runs command, sensor and bulk on each selected generator. Confirm another laptop's actual OS/config before applying Windows-specific commands. The 5 December combined acceptance passed with all three current generator addresses; DHCP addresses still need checking before future runs.
+
+For the experimental study, model, feature/label contract and exact reproduction commands, read [the experimental ML protocol](traffic/experimental-ml.md). On the configured laptop, launch the read-only live dashboard with `./scripts/start-dashboard.ps1`, then open `http://127.0.0.1:8765`. Keep dashboard polling off during research collection unless it is part of the protocol. Fixed/reactive remain the baselines; ML requires explicit selection and a supplied frozen JSON model.
 
 ## Individual acceptance evidence
 
@@ -105,4 +109,4 @@ tests/      Contract, failure and network-guard checks
 results/    Labelled test fixtures and evidence-location guidance
 ```
 
-Generated measurements, controller logs, machine backups, credentials and release ZIPs stay outside Git. [Results guidance](results/README.md) explains per-run evidence. Nimesha implements network/controller and traffic/measurement; Lasindu owns later data/ML, with Shathika reviewing the traffic handover. Team schema/protocol approval and research validation remain unfinished.
+Generated measurements, trained artifacts, controller logs, machine backups, credentials and release ZIPs stay outside Git. [Results guidance](results/README.md) explains per-run evidence. Download the shared evidence bundle as well as source to reproduce a saved model; a Git clone alone does not include it. Nimesha implemented network/controller, traffic/collection and the requested experimental predictor; Lasindu can independently review and extend the ML work, with Shathika reviewing the traffic handover. Team schema/protocol approval and research validation remain unfinished.

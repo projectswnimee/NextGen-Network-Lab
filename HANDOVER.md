@@ -1,4 +1,6 @@
-# Two-Pi handover — 4 December 2026
+# Historical two-Pi handover — 4 December 2026
+
+The current setup and experimental ML results are in [the four-Pi handover](network/FOUR-PI-HANDOVER-20261205.md). This document preserves the earlier two-board evidence.
 
 Nimesha now implements the network/controller and traffic/measurement components. Lasindu owns the later data/ML work on his own laptop. Remaining two boards were unavailable; the user requested completion of this two-Pi handover.
 

@@ -58,6 +58,9 @@ def load_config(path):
             raise ValueError('Invalid command interval')
     if 'sensor' in cfg and not 0 < cfg['sensor']['interval_ms'] <= 60000:
         raise ValueError('Invalid sensor interval')
+    burst=cfg.get('sensor',{}).get('burst')
+    if burst and not (0<burst['active_s']<=burst['period_s']<=3600 and 1<=burst['interval_ms']<=60000):
+        raise ValueError('Invalid real traffic burst settings')
     for service in ('command','sensor'):
         if service in cfg and (type(cfg[service]['payload_bytes']) is not int or not 0<=cfg[service]['payload_bytes']<=4096):
             raise ValueError('Payload bytes must be an integer in [0,4096]')
@@ -65,6 +68,14 @@ def load_config(path):
         r=cfg['rtt_report']
         if not 0<r['interval_ms']<=r['window_ms']<=60000:
             raise ValueError('RTT interval must be positive and no greater than window')
+        if 'command' in cfg and math.ceil(r['interval_ms']/cfg['command']['interval_ms'])>40:
+            raise ValueError('At most 40 nominal command samples per RTT report')
+    offered=cfg.get('bulk',{}).get('offered_mbps')
+    if offered is not None and (type(offered) not in (int,float) or not math.isfinite(offered) or not 0<offered<=100):
+        raise ValueError('Bulk offered_mbps must be finite in (0,100]')
+    buffer=cfg.get('bulk',{}).get('write_buffer_bytes')
+    if buffer is not None and (type(buffer) is not int or not 1024<=buffer<=131072):
+        raise ValueError('Bulk write buffer must be an integer in [1024,131072]')
     return cfg
 
 def packet(run_id, device, service, fixture, **fields):

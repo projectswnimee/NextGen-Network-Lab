@@ -90,6 +90,17 @@ def serve(bind, ports, root, allowed_sources=(), observer=None, ready=None,
                                     raise ValueError('Invalid report metric')
                             if not obj['window_ack_count'] and any(obj.get(f) is not None for f in ('window_rtt_mean_ms','window_rtt_p95_ms')):
                                 raise ValueError('Empty window must have null metrics')
+                            if 'new_acks' in obj:
+                                samples=obj['new_acks']
+                                if not isinstance(samples,list) or len(samples)>128:
+                                    raise ValueError('Invalid ACK batch')
+                                seen=set()
+                                for sample in samples:
+                                    if not isinstance(sample,dict):raise ValueError('Invalid ACK sample object')
+                                    seq=sample.get('seq');rtt=sample.get('rtt_ms')
+                                    if type(seq) is not int or seq<0 or seq in seen or type(rtt) not in (int,float) or not __import__('math').isfinite(rtt) or rtt<0:
+                                        raise ValueError('Invalid ACK sample')
+                                    seen.add(seq)
                             run = obj['run_id']
                             if run not in reports:
                                 (root/run).mkdir(parents=True,exist_ok=True)

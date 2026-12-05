@@ -1,5 +1,7 @@
 # Implemented profile v1 — provisional
 
+5 December update: the four-board routed implementation and experimental predictor are documented in [experimental-ml.md](experimental-ml.md). RTT reports add nonoverlapping `new_acks` batches; telemetry availability uses a timestamp after kernel queries. Twelve real data runs and a trained experimental model now exist. The older pilot description below is retained for provenance; the schema still needs team review.
+
 The existing schema-v1.md remains the team-review draft. This file records what the two-Pi pilot actually implemented. Nimesha implemented traffic/measurement as well as controller preparation. Lasindu and Shathika have not yet supplied final schema approval.
 
 Common packet fields: integer schema_version=1, boolean fixture, string run_id/device_id/service. UDP payload is JSON. Command/sensor sequences are integers beginning at zero per run/device/service. ACKs preserve request run_id/device_id/seq and add ack_sender_id/message_type=ack. Receiver-side observer_id identifies the recorder.

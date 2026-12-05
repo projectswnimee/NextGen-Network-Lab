@@ -1,5 +1,7 @@
 # Generator preparation complete — 4 December 2026
 
+Historical individual preparation. See [the 5 December four-Pi handover](FOUR-PI-HANDOVER-20261205.md) for simultaneous operation and experimental ML; the power limitation below no longer describes the current setup.
+
 All three traffic generators and the fourth-Pi4 controller have been configured and individually tested. Because only two power connections are available, the generators were tested one at a time with the controller. This is not a simultaneous four-board acceptance result.
 
 | Device | Role | Last verified lab IPv4 | State at handover |

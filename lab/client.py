@@ -33,6 +33,10 @@ def run(cfg, root, service, stop_event=None):
         raw=directory/'bulk_client.csv'
         argv=[cfg.get('iperf_binary','iperf'),'-c',cfg['receiver_host'],'-p',str(cfg['ports']['bulk']),
               '-t',str(cfg['duration_s']),'-i','1','-y','C']
+        if cfg.get('bulk',{}).get('offered_mbps') is not None:
+            argv += ['-b',str(cfg['bulk']['offered_mbps'])+'M']
+        if cfg.get('bulk',{}).get('write_buffer_bytes') is not None:
+            argv += ['-l',str(cfg['bulk']['write_buffer_bytes'])]
         with raw.open('x',encoding='utf-8') as output:
             try:
                 result=subprocess.run(argv,stdout=output,stderr=subprocess.PIPE,text=True,timeout=cfg['duration_s']+30)
@@ -68,7 +72,7 @@ def run(cfg, root, service, stop_event=None):
     receiver=(socket.gethostbyname(cfg['receiver_host']),cfg['ports'][service])
     collector=(socket.gethostbyname(cfg['report_host']),cfg['ports']['rtt_report'])
     report_sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
-    sequence=0;pending={};finished={};recent=collections.deque();last_ack=None;report_seq=0
+    sequence=0;pending={};finished={};recent=collections.deque();last_ack=None;report_seq=0;new_acks=[]
     totals=dict(on_time=0,late=0,timeout=0,unresolved=0)
     sent=CsvLog(directory/(service+'_sent.csv'),BASE+['seq','send_mono_ns','payload_bytes'])
     final=CsvLog(directory/'command.csv',BASE+['seq','send_mono_ns','ack_mono_ns','payload_bytes','deadline_ms','timeout_ms','rtt_ms','outcome']) if service=='command' else None
@@ -95,7 +99,10 @@ def run(cfg, root, service, stop_event=None):
                    window_rtt_mean_ms=sum(values)/len(values) if values else None,window_rtt_p95_ms=percentile95(values),
                    sent_total=sequence,on_time_total=totals['on_time'],late_total=totals['late'],timeout_total=totals['timeout'],
                    pending_total=len(pending),last_valid_ack_age_ms=(now-last_ack)/1e6 if last_ack else None)
+        # Nonoverlapping batches permit future-window labels without reusing past ACKs.
+        obj['new_acks']=list(new_acks)
         report_sock.sendto(encode(obj),collector);report_log.write(json.dumps(obj,allow_nan=False)+'\n');report_log.flush();report_seq+=1
+        new_acks.clear()
     try:
         while not aborted and not (stop_event and stop_event.is_set()):
             now=time.monotonic_ns()
@@ -106,9 +113,14 @@ def run(cfg, root, service, stop_event=None):
                 row={**base,'seq':sequence,'send_mono_ns':send_ns,'payload_bytes':len(payload.encode())}
                 sent.add(row)
                 if service=='command': pending[sequence]=row
-                sequence+=1;next_send+=interval_ns
+                sequence+=1
+                paced_interval=interval_ns
+                if service=='sensor' and settings.get('burst'):
+                    burst=settings['burst'];phase=((now-start)/1e9)%burst['period_s']
+                    if phase<burst['active_s']:paced_interval=int(burst['interval_ms']*1e6)
+                next_send+=paced_interval
                 # Skip scheduling backlog rather than emitting a catch-up packet burst.
-                if next_send<now: next_send=now+interval_ns
+                if next_send<now: next_send=now+paced_interval
             if service=='command':
                 for key,_ in selector.select(.001):
                     for _ in range(128):
@@ -126,6 +138,7 @@ def run(cfg, root, service, stop_event=None):
                                     events.add({**base,'seq':seq,'receive_mono_ns':received,'event_type':'ack_after_timeout'})
                                 else:
                                     recent.append((received,rtt));last_ack=received
+                                    new_acks.append(dict(seq=seq,rtt_ms=rtt))
                             elif seq in finished:
                                 events.add({**base,'seq':seq,'receive_mono_ns':received,'event_type':'ack_after_timeout' if finished[seq]=='timeout' else 'duplicate_ack'})
                             else:
@@ -152,8 +165,9 @@ def run(cfg, root, service, stop_event=None):
         state.update(complete=not aborted and send_error is None and not totals['unresolved'],finished_utc=utc(),
                      actual_duration_s=(time.monotonic_ns()-start)/1e9,sent=sequence,outcomes=totals,error=send_error)
         nominal=__import__('math').ceil(cfg['duration_s']*1000/settings['interval_ms'])
+        if settings.get('burst'):nominal=None
         state.update(schedule='best_effort_no_catchup',nominal_message_count=nominal,
-                     shortfall_from_nominal=max(0,nominal-sequence))
+                     shortfall_from_nominal=max(0,nominal-sequence) if nominal is not None else None)
         state['status']='complete' if state['complete'] else 'incomplete'
         write_json(manifest,state)
     print(json.dumps(dict(service=service,device=device,sent=sequence,complete=state['complete'],outcomes=totals,error=send_error)),flush=True)
