@@ -58,7 +58,7 @@ Python 3.10+ is required; the tested Pi image uses Python 3.13.5. From the repos
 python -m unittest discover -s tests -v
 ```
 
-These 23 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection, portable-model parity, dashboard origin/token protection, SSH identity/staleness and bounded single-run controls. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
+These 29 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection, portable-model parity, dashboard origin/token protection, SSH identity/staleness and bounded single-run controls. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
 
 ## Hardware experiments
 
@@ -84,7 +84,7 @@ The launcher runs command, sensor and bulk on each selected generator. Confirm a
 
 For the experimental study, model, feature/label contract and exact reproduction commands, read [the experimental ML protocol](traffic/experimental-ml.md). On the configured laptop, launch the read-only live dashboard with `./scripts/start-dashboard.ps1`, then open `http://127.0.0.1:8765`. Keep dashboard polling off during research collection unless it is part of the protocol. Fixed/reactive remain the baselines; ML requires explicit selection and a supplied frozen JSON model.
 
-The dashboard now also shows independently verified SSH status for every Pi (green connected, red failed, amber checking/stale). To enable its bounded **Start traffic** button, run `./scripts/start-dashboard.ps1 -EnableRuns`; enter the controller sudo password in that terminal once, never in the webpage. It stays in process memory. Choose a profile, policy and 10–60 second duration. All four SSH identities/current power checks must pass, only one run may run at once, and real logs are saved/validated by the existing launcher. These interactive runs include dashboard polling and should be kept separate from research collection. The traffic table describes synthetic command/sensor/bulk payloads; no actual video or image is sent. A green SSH indicator does not mean measurements are fresh—live versus historical measurements are labelled separately.
+The dashboard now also shows independently verified SSH status for every Pi (green connected, red failed, amber checking/stale). To enable its bounded **Start traffic** button, run `./scripts/start-dashboard.ps1 -EnableRuns`; enter the controller sudo password in that terminal once, never in the webpage. It stays in process memory. Choose a profile, policy and 10–60 second duration. All four SSH identities/current power checks must pass, only one run may run at once, and real logs are saved/validated by the existing launcher. These interactive runs include dashboard polling and should be kept separate from research collection. The original traffic table at `/traffic` describes synthetic command/sensor/bulk payloads. The default page now runs real stored-video frames, described below. A green SSH indicator does not mean measurements are fresh—live versus historical measurements are labelled separately.
 
 ## Individual acceptance evidence
 
@@ -112,3 +112,16 @@ results/    Labelled test fixtures and evidence-location guidance
 ```
 
 Generated measurements, trained artifacts, controller logs, machine backups, credentials and release ZIPs stay outside Git. [Results guidance](results/README.md) explains per-run evidence. Download the shared evidence bundle as well as source to reproduce a saved model; a Git clone alone does not include it. Nimesha implemented network/controller, traffic/collection and the requested experimental predictor; Lasindu can independently review and extend the ML work, with Shathika reviewing the traffic handover. Team schema/protocol approval and research validation remain unfinished.
+
+
+## Three-video dashboard (5 December 2026)
+
+Open http://127.0.0.1:8765 after running `./scripts/start-dashboard.ps1 -EnableRuns`. Choose **ML � video-demand forecast** and **Start three videos**. All four Pis must remain powered. The homepage shows independently checked SSH connections, source/received frame pairs, measured traffic, predicted load, applied/requested bandwidth floors, and final packet/frame loss. `/traffic` keeps the original command/sensor/bulk mode.
+
+Three generated scenes are stored on the laptop and respective Pis. This is real fragmented JPEG-over-UDP traffic with no audio. The downloadable MP4 files are reference copies. See [the transport and measurement protocol](traffic/video-demonstration.md) and [verified results and restart instructions](network/VIDEO-HANDOVER-20261205.md).
+
+The new video-demand model forecasts approximately the next second of emitted load from three past measured rates. Six real 30-second runs were split by whole run into two training, two validation and two held-out test runs. Test MAE was **0.05145 Mbit/s**, compared with persistence **0.10029** and trend **0.08783** (303 test examples). This small generated-workload pilot establishes no video-delivery improvement from ML. It is separate from the older RTT predictor, which did not beat persistence.
+
+Ten real video runs completed. The final 20-second ML acceptance received **294/294, 236/236 and 229/229 frames**, with zero missing data datagrams; all complete JPEGs matched the stored references. Zero arrival gaps exceeded 500 ms in that run. These observations do not measure browser playback delay or guarantee future zero loss. Live-model replay using the training report cadence, guarded allocation, stale-update fallback, power checks and shaper removal passed. Raw data, generated media and the frozen model are in the separate video evidence release, outside Git.
+
+On the tested Windows laptop, the project virtual environment contains the dependencies. For another laptop, first confirm its OS/config. Video preview/generation dependencies are in `requirements-video.txt`; ML training additionally uses `requirements-ml.txt`. Pi replay and controller inference use Python's standard library. Download the exact evidence assets/model to reproduce saved hashes; newly generated clips will be new assets.

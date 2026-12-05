@@ -9,7 +9,7 @@ from pathlib import Path
 from .common import write_json,bandwidth_budgets
 TC='/usr/sbin/tc'
 
-def plan(interface, budgets, cap=10):
+def plan(interface, budgets, cap=10, classifiers=None):
     if not re.fullmatch(r'[A-Za-z0-9_.-]{1,15}',interface):raise ValueError('Invalid interface')
     if set(budgets)!=set(('command','sensor','bulk','default')):raise ValueError('All four classes required')
     if cap<=0 or any(type(v) not in (int,float) or not .1<=v<=cap for v in budgets.values()) or sum(budgets.values())>cap+1e-9:
@@ -19,7 +19,10 @@ def plan(interface, budgets, cap=10):
     for name,num in [('command',10),('sensor',20),('bulk',30),('default',40)]:
         commands.append([TC,'class','add','dev',interface,'parent','1:1','classid',f'1:{num}','htb','rate',f'{budgets[name]}mbit','ceil',f'{cap}mbit','prio',str(0 if name=='default' else num//10)])
         commands.append([TC,'qdisc','add','dev',interface,'parent',f'1:{num}','handle',f'{num}:','fq_codel'])
-    for protocol,port,number in [('17',5005,10),('17',5006,20),('6',5001,30)]:
+    classifiers=classifiers or [('17',5005,10),('17',5006,20),('6',5001,30)]
+    if len(classifiers)!=3 or any(str(protocol) not in ('6','17') or type(port) is not int or not 1024<=port<=65535 or number not in (10,20,30) for protocol,port,number in classifiers):raise ValueError('Invalid class mapping')
+    if len({port for _,port,_ in classifiers})!=3 or {number for _,_,number in classifiers}!={10,20,30}:raise ValueError('Unique ports and all three classes required')
+    for protocol,port,number in classifiers:
         commands.append([TC,'filter','add','dev',interface,'parent','1:','protocol','ip','prio','1','u32','match','ip','protocol',protocol,'0xff','match','ip','dport',str(port),'0xffff','flowid',f'1:{number}'])
     return commands
 
@@ -32,14 +35,14 @@ def guard(interface,allow_router=False):
     if not any(a['local']=='10.77.20.1' and a['prefixlen']==24 for i in addresses for a in i['addr_info']):
         raise ValueError('Controller Ethernet does not have the expected lab address')
 
-def apply(interface, budgets, state_path,allow_router=False):
+def apply(interface, budgets, state_path,allow_router=False,classifiers=None):
     guard(interface,allow_router)
     path=Path(state_path)
     if path.exists():raise FileExistsError('Shaper ownership state already exists')
     existing=json.loads(subprocess.check_output([TC,'-j','qdisc','show','dev',interface],text=True))
     if any(q.get('kind') not in ('noqueue','pfifo_fast','fq_codel','mq') or (q.get('kind')!='mq' and q.get('handle') not in ('0:',None)) for q in existing):
         raise RuntimeError('Refusing to replace existing qdisc')
-    commands=plan(interface,budgets)
+    commands=plan(interface,budgets,classifiers=classifiers)
     commands[0][2]='replace'
     previous_root=next((q['kind'] for q in existing if q.get('root')), 'noqueue')
     try:

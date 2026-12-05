@@ -43,10 +43,14 @@ class RunControl:
     def start(self,request):
         if not isinstance(request,dict) or set(request)!={'profile','policy','duration_s'}:raise ValueError('Choose profile, policy and duration')
         profile=request['profile'];policy=request['policy'];duration=request['duration_s']
-        if profile not in ('light','mixed','burst') or policy not in ('fixed','reactive','ml') or type(duration) is not int or not 10<=duration<=60:raise ValueError('Invalid run settings')
+        if profile not in ('light','mixed','burst','video') or policy not in ('fixed','reactive','ml','adaptive') or type(duration) is not int or not 10<=duration<=60:raise ValueError('Invalid run settings')
+        if profile!='video' and policy=='adaptive':raise ValueError('Adaptive is a video policy')
+        if profile=='video' and policy=='reactive':raise ValueError('Choose a video policy')
         if self.password is None:raise ValueError('Restart dashboard with --enable-runs to enable traffic controls')
         if not self.status()['ready']:raise ValueError('All four verified SSH connections and clear current power flags are required')
-        if policy=='ml' and not self.status()['model_available']:raise ValueError('Frozen experimental model is unavailable')
+        if policy=='ml' and profile!='video' and not self.status()['model_available']:raise ValueError('Frozen experimental model is unavailable')
+        if profile=='video' and (not hasattr(self,'video') or not self.video.status()['assets_available']):raise ValueError('Video assets are unavailable')
+        if profile=='video' and policy=='ml' and not self.video.status()['video_model_available']:raise ValueError('Video demand model unavailable')
         with self.lock:
             if self.job and self.job['state']=='running':raise ValueError('A run is already active')
             run_id='DASH_'+policy.upper()+'_'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())+'_'+uuid.uuid4().hex[:6]
@@ -60,7 +64,7 @@ class RunControl:
               '--config-template',str(ROOT/'traffic/profiles'/(request['profile']+'.json'))]
         if request['policy']=='ml':args+=['--model',str(self.model)]
         try:
-            result=(self.runner or routed)(args,password=self.password)
+            result=self.video.run(run_id,request['duration_s'],request['policy']) if request['profile']=='video' else (self.runner or routed)(args,password=self.password)
             update=dict(state='complete',message='Traffic finished; logs collected and traffic/controller/health checks passed',result=result)
         except (Exception,SystemExit) as exc:
             # Full diagnostic stays in local evidence, not in a browser traceback.
@@ -104,6 +108,8 @@ def main():
     a=p.parse_args();state=dict(connected=False,error='Waiting for first controller sample');lock=threading.Lock();stop=threading.Event()
     if a.enable_runs and a.controller!=HOSTS['nextgen-pi4']:raise ValueError('Traffic controls require the verified lab controller')
     control=RunControl(a.key,a.iperf,a.model,getpass.getpass('Controller sudo password (memory only; never entered in the webpage): ') if a.enable_runs else None)
+    from .video_demo import VideoDemo
+    control.video=VideoDemo(a.key,control.password)
     def check_nodes():
         while not stop.is_set():
             control.update_nodes(health.sweep(list(HOSTS.values()),a.key));stop.wait(5)
@@ -124,18 +130,40 @@ def main():
             try:
                 length=int(self.headers.get('Content-Length','0'))
                 if not 0<length<=2048:raise ValueError('Invalid request size')
+                with lock:observed_run=state.get('run') or {}
+                own_job=control.status()['job'] or {}
+                if observed_run and not observed_run.get('complete') and observed_run.get('run_id')!=own_job.get('run_id'):raise ValueError('Another controller experiment is active')
                 result=control.start(json.loads(self.rfile.read(length)));self.respond(202,result)
             except (ValueError,TypeError):self.respond(400,dict(error='Run could not start. Check SSH/power status, run settings and whether another run is active.'))
         def do_GET(self):
             if not self.local_request():self.respond(403,dict(error='Use the local dashboard address'));return
+            if self.path.startswith('/api/video/panel/'):
+                try:
+                    stream=int(self.path.split('/')[-1].split('?')[0]);rx=control.video.rx
+                    if stream not in (1,2,3) or rx is None:raise ValueError('No video observation')
+                    body=rx.panel(stream);mime='image/jpeg'
+                except (ValueError,TypeError):self.respond(404,dict(error='No video observation'));return
+                self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
+            if self.path=='/api/video/status':
+                response=control.video.status();response.update(control.status())
+                with lock:observed_run=state.get('run') or {}
+                response['external_run_active']=bool(observed_run and not observed_run.get('complete') and observed_run.get('run_id')!=(response.get('job') or {}).get('run_id'))
+                self.respond(200,response);return
+            if self.path.startswith('/video/reference/'):
+                try:
+                    stream=int(self.path.split('/')[-1].split('.')[0])
+                    if stream not in (1,2,3):raise ValueError()
+                    body=(control.video.assets/str(stream)/'reference.mp4').read_bytes()
+                except (ValueError,OSError):self.send_error(404);return
+                self.send_response(200);self.send_header('Content-Type','video/mp4');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
             if self.path=='/api/status':
                 with lock:response=dict(state)
                 response.update(control.status())
                 response['profiles']={name:json.loads((ROOT/'traffic/profiles'/(name+'.json')).read_text()) for name in ('light','mixed','burst')}
                 body=json.dumps(response).encode()
                 mime='application/json'
-            elif self.path in ('/','/index.html'):
-                body=Path(__file__).with_name('dashboard.html').read_bytes();mime='text/html; charset=utf-8'
+            elif self.path in ('/','/index.html','/video','/traffic'):
+                body=Path(__file__).with_name('dashboard.html' if self.path=='/traffic' else 'video_dashboard.html').read_bytes();mime='text/html; charset=utf-8'
             else:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
         def log_message(self,*args):pass

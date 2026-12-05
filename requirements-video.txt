@@ -1,0 +1,4 @@
+# Laptop video preview and optional asset generation; not needed on the Pis.
+Pillow==13.0.0
+numpy==2.3.5
+imageio-ffmpeg==0.8.2

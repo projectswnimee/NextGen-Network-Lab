@@ -21,6 +21,7 @@ id_ed25519*
 *.iso
 *.log
 /releases/
+/media/
 /traffic/runs/
 /traffic/current-pilot.json
 /traffic/routed-*-current.json
