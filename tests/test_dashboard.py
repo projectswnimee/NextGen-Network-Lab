@@ -2,12 +2,15 @@
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from lab.dashboard import HOSTS,RunControl,authorized_request
 
 def ready_rows():
     return [dict(host=h,device_id=d,reachable=True,current_flags=0,throttled='throttled=0x0') for d,h in HOSTS.items()]
 
 class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        guard=patch("lab.dashboard.HardwareLease.busy",return_value=False);guard.start();self.addCleanup(guard.stop)
     def test_local_origin_and_token_required(self):
         self.assertTrue(authorized_request('127.0.0.1:8765','http://127.0.0.1:8765','fixture','fixture',8765,True))
         for host,origin,token in [('other.test:8765','http://other.test:8765','fixture'),('127.0.0.1:8765','http://evil.test','fixture'),('127.0.0.1:8765','http://127.0.0.1:8765','wrong')]:

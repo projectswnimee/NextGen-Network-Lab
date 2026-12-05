@@ -58,7 +58,7 @@ Python 3.10+ is required; the tested Pi image uses Python 3.13.5. From the repos
 python -m unittest discover -s tests -v
 ```
 
-These 29 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection, portable-model parity, dashboard origin/token protection, SSH identity/staleness and bounded single-run controls. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
+These 44 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection, portable-model parity, dashboard origin/token protection, SSH identity/staleness and bounded single-run controls. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
 
 ## Hardware experiments
 
@@ -84,7 +84,7 @@ The launcher runs command, sensor and bulk on each selected generator. Confirm a
 
 For the experimental study, model, feature/label contract and exact reproduction commands, read [the experimental ML protocol](traffic/experimental-ml.md). On the configured laptop, launch the read-only live dashboard with `./scripts/start-dashboard.ps1`, then open `http://127.0.0.1:8765`. Keep dashboard polling off during research collection unless it is part of the protocol. Fixed/reactive remain the baselines; ML requires explicit selection and a supplied frozen JSON model.
 
-The dashboard now also shows independently verified SSH status for every Pi (green connected, red failed, amber checking/stale). To enable its bounded **Start traffic** button, run `./scripts/start-dashboard.ps1 -EnableRuns`; enter the controller sudo password in that terminal once, never in the webpage. It stays in process memory. Choose a profile, policy and 10–60 second duration. All four SSH identities/current power checks must pass, only one run may run at once, and real logs are saved/validated by the existing launcher. These interactive runs include dashboard polling and should be kept separate from research collection. The original traffic table at `/traffic` describes synthetic command/sensor/bulk payloads. The default page now runs real stored-video frames, described below. A green SSH indicator does not mean measurements are fresh—live versus historical measurements are labelled separately.
+The dashboard now also shows independently verified SSH status for every Pi (green connected, red failed, amber checking/stale). To enable its bounded **Start traffic** button, run `./scripts/start-dashboard.ps1 -EnableRuns`; enter the controller sudo password in that terminal once, never in the webpage. It stays in process memory. Choose a profile, policy and 10â€“60 second duration. All four SSH identities/current power checks must pass, only one run may run at once, and real logs are saved/validated by the existing launcher. These interactive runs include dashboard polling and should be kept separate from research collection. The original traffic table at `/traffic` describes synthetic command/sensor/bulk payloads. The default page now runs real stored-video frames, described below. A green SSH indicator does not mean measurements are freshâ€”live versus historical measurements are labelled separately.
 
 ## Individual acceptance evidence
 
@@ -116,7 +116,7 @@ Generated measurements, trained artifacts, controller logs, machine backups, cre
 
 ## Three-video dashboard (5 December 2026)
 
-Open http://127.0.0.1:8765 after running `./scripts/start-dashboard.ps1 -EnableRuns`. Choose **ML � video-demand forecast** and **Start three videos**. All four Pis must remain powered. The homepage shows independently checked SSH connections, source/received frame pairs, measured traffic, predicted load, applied/requested bandwidth floors, and final packet/frame loss. `/traffic` keeps the original command/sensor/bulk mode.
+Open http://127.0.0.1:8765 after running `./scripts/start-dashboard.ps1 -EnableRuns`. Choose **ML · video-demand forecast** and **Start three videos**. All four Pis must remain powered. The homepage shows independently checked SSH connections, source/received frame pairs, measured traffic, predicted load, applied/requested bandwidth floors, and final packet/frame loss. `/traffic` keeps the original command/sensor/bulk mode.
 
 Three generated scenes are stored on the laptop and respective Pis. This is real fragmented JPEG-over-UDP traffic with no audio. The downloadable MP4 files are reference copies. See [the transport and measurement protocol](traffic/video-demonstration.md) and [verified results and restart instructions](network/VIDEO-HANDOVER-20261205.md).
 
@@ -125,3 +125,16 @@ The new video-demand model forecasts approximately the next second of emitted lo
 Ten real video runs completed. The final 20-second ML acceptance received **294/294, 236/236 and 229/229 frames**, with zero missing data datagrams; all complete JPEGs matched the stored references. Zero arrival gaps exceeded 500 ms in that run. These observations do not measure browser playback delay or guarantee future zero loss. Live-model replay using the training report cadence, guarded allocation, stale-update fallback, power checks and shaper removal passed. Raw data, generated media and the frozen model are in the separate video evidence release, outside Git.
 
 On the tested Windows laptop, the project virtual environment contains the dependencies. For another laptop, first confirm its OS/config. Video preview/generation dependencies are in `requirements-video.txt`; ML training additionally uses `requirements-ml.txt`. Pi replay and controller inference use Python's standard library. Download the exact evidence assets/model to reproduce saved hashes; newly generated clips will be new assets.
+
+
+## Network Challenge: adaptive quality and controlled experiments
+
+The homepage is now **Network Challenge**. The original video demo remains at `/video`, and command/sensor/bulk at `/traffic`. Run `./scripts/start-dashboard.ps1 -EnableRuns` on the configured Windows11 laptop. The dashboard offers controlled capacity stages, wave/burst/step inputs, fixed/reactive/experimental-ML allocation, four JPEG quality levels, intentional frame-rate adaptation, actual browser-canvas observations, recovery scenarios and saved HTML/CSV/SVG reports.
+
+**Current default: Pi1 + Pi2 with Pi3 isolated.** Pi3 undervoltage was detected during a recovery attempt; that attempt is excluded. Nimesha cannot replace its power now. The18-run policy comparison therefore used two generators plus the controller, explicitly labelled throughout. A full three-generator challenge comparison is pending stable Pi3 power. The earlier6 model-collection runs used all3 generators and passed their recorded health checks.
+
+The18-run pilot rotates policy order over3 paired seeds in2 scenarios. All policies share the same quality/fps adaptation. Every accepted run is checked against original source counters, receiver logs, actual tc settings and model-feature history. This small single-site comparison establishes no broad policy superiority; a two-source workload can underload the cap. Source adaptation can leave unused capacity.
+
+The new challenge-demand model forecasts application demand before quality reduction. On unfamiliar held-out step/random inputs, test MAE was **0.34952 Mbit/s**, versus persistence **0.30078** and trend **0.34060** (291 examples). Reactive remains the default. This model is separate from the older emitted-video-demand and RTT models. Predictions alone do not establish delivery gain.
+
+See [the challenge protocol](traffic/network-challenge.md) and [release handover](network/CHALLENGE-HANDOVER-20261205.md). Browser v2 counts new canvas draws only while the document and canvas are visible, with off-screen time excluded; it does not measure physical presentation or glass-to-glass latency. Generated assets, models, original attempts and raw measurements remain in the separate evidence bundle. Laptop dependencies are in requirements-video.txt; Pi replay uses the standard library. Forty-four tests passed; a bounded command/sensor/bulk regression also passed on Pi1/Pi2 plus C1, with real late/timeout outcomes retained.

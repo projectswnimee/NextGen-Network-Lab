@@ -8,9 +8,9 @@ from .common import write_json,file_hash,utc
 NAMES=['rate_lag2','rate_lag1','rate_now']
 
 class DemandModel:
-    def __init__(self,path):
+    def __init__(self,path,expected_format='nextgen_video_demand_v1'):
         self.data=json.loads(Path(path).read_text())
-        if self.data.get('format')!='nextgen_video_demand_v1' or self.data.get('features')!=NAMES or self.data.get('fixture') is not False:raise ValueError('Wrong video model')
+        if self.data.get('format')!=expected_format or self.data.get('features')!=NAMES or self.data.get('fixture') is not False:raise ValueError('Wrong video model')
         if not 1<=len(self.data['trees'])<=128:raise ValueError('Invalid forest')
         for tree in self.data['trees']:
             n=len(tree['value'])

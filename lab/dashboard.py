@@ -9,11 +9,13 @@ import secrets
 import hmac
 import getpass
 import uuid
+from urllib.parse import urlsplit,parse_qs
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from . import health
 from .common import utc,write_json
 from .pilot import ROOT
+from .experiment_lease import HardwareLease
 
 HOSTS={'nextgen-pi1':'10.77.10.110','nextgen-pi2':'10.77.10.124','nextgen-pi3':'10.77.10.142','nextgen-pi4':'10.77.20.1'}
 
@@ -39,43 +41,59 @@ class RunControl:
             age=time.monotonic()-self.checked if self.checked else None
             ready=bool(age is not None and age<20 and len(self.nodes)==4 and all(n['connected'] and n['current_flags']==0 for n in self.nodes))
             return dict(nodes=list(self.nodes),ssh_check_age_s=age,ready=ready,run_controls_enabled=self.password is not None,
-                job=dict(self.job) if self.job else None,csrf_token=self.token,model_available=bool(self.model and Path(self.model).is_file()))
+                job=dict(self.job) if self.job else None,hardware_busy=HardwareLease.busy(),csrf_token=self.token,model_available=bool(self.model and Path(self.model).is_file()))
     def start(self,request):
-        if not isinstance(request,dict) or set(request)!={'profile','policy','duration_s'}:raise ValueError('Choose profile, policy and duration')
-        profile=request['profile'];policy=request['policy'];duration=request['duration_s']
-        if profile not in ('light','mixed','burst','video') or policy not in ('fixed','reactive','ml','adaptive') or type(duration) is not int or not 10<=duration<=60:raise ValueError('Invalid run settings')
-        if profile!='video' and policy=='adaptive':raise ValueError('Adaptive is a video policy')
-        if profile=='video' and policy=='reactive':raise ValueError('Choose a video policy')
-        if self.password is None:raise ValueError('Restart dashboard with --enable-runs to enable traffic controls')
-        if not self.status()['ready']:raise ValueError('All four verified SSH connections and clear current power flags are required')
-        if policy=='ml' and profile!='video' and not self.status()['model_available']:raise ValueError('Frozen experimental model is unavailable')
-        if profile=='video' and (not hasattr(self,'video') or not self.video.status()['assets_available']):raise ValueError('Video assets are unavailable')
-        if profile=='video' and policy=='ml' and not self.video.status()['video_model_available']:raise ValueError('Video demand model unavailable')
+        if not isinstance(request,dict) or not {'profile','policy','duration_s'}<=set(request):raise ValueError('Choose profile, policy and duration')
+        profile=request['profile'];policy=request['policy'];duration=request['duration_s'];challenge=profile in ('challenge','challenge_compare')
+        expected={'profile','policy','duration_s'}|({'scenario','workload','seed'} if profile=='challenge' else set())
+        if challenge and 'active_streams' in request:expected.add('active_streams')
+        if set(request)!=expected or profile not in ('light','mixed','burst','video','challenge','challenge_compare') or type(duration) is not int or not 10<=duration<=60:raise ValueError('Invalid settings')
+        if challenge:
+            from .challenge_contract import validate
+            validate(duration,request.get('scenario','capacity_drop'),request.get('workload','waves'),policy,request.get('seed',1))
+            if request.get('active_streams',[1,2,3]) not in ([1,2],[1,2,3]):raise ValueError('Invalid active sources')
+            if profile=='challenge_compare' and policy!='ml':raise ValueError('Comparison requires all three policies')
+        elif policy not in ('fixed','reactive','ml','adaptive') or (profile=='video' and policy=='reactive') or (profile!='video' and policy=='adaptive'):raise ValueError('Invalid policy')
+        if self.password is None:raise ValueError('Restart dashboard with --enable-runs')
+        if HardwareLease.busy():raise ValueError('A hardware experiment or suite is active')
+        status=self.status()
+        if challenge:
+            needed={'nextgen-pi'+str(i) for i in request.get('active_streams',[1,2,3])}|{'nextgen-pi4'}
+            if status['ssh_check_age_s'] is None or status['ssh_check_age_s']>=20 or not all(any(n['device_id']==d and n['connected'] and n['current_flags']==0 for n in status['nodes']) for d in needed):raise ValueError('Selected nodes need verified SSH and clear power flags')
+        elif not status['ready']:raise ValueError('All verified SSH connections and clear power flags required')
+        if challenge:
+            if not hasattr(self,'challenge') or not self.challenge.status()['assets_available']:raise ValueError('Challenge assets unavailable')
+            if policy=='ml' and not self.challenge.status()['challenge_model_available']:raise ValueError('Challenge model unavailable')
+        elif profile=='video':
+            if not hasattr(self,'video') or not self.video.status()['assets_available']:raise ValueError('Video assets unavailable')
+            if policy=='ml' and not self.video.status()['video_model_available']:raise ValueError('Video model unavailable')
+        elif policy=='ml' and not self.status()['model_available']:raise ValueError('RTT model unavailable')
         with self.lock:
             if self.job and self.job['state']=='running':raise ValueError('A run is already active')
-            run_id='DASH_'+policy.upper()+'_'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())+'_'+uuid.uuid4().hex[:6]
-            self.job=dict(run_id=run_id,state='running',started_utc=utc(),profile=profile,policy=policy,duration_s=duration,message='Preparing hardware and receivers; then generating traffic')
-        thread=threading.Thread(target=self._run,args=(run_id,request),daemon=False);thread.start()
-        return dict(run_id=run_id)
+            run_id=('CHD_' if challenge else 'DASH_')+policy.upper()+'_'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())+'_'+uuid.uuid4().hex[:6]
+            self.job=dict(run_id=run_id,state='running',started_utc=utc(),profile=profile,policy=policy,duration_s=duration,message='Preparing hardware and receivers')
+        threading.Thread(target=self._run,args=(run_id,request),daemon=False).start();return dict(run_id=run_id)
     def _run(self,run_id,request):
-        from .routed import main as routed
-        args=['--hosts',HOSTS['nextgen-pi1'],HOSTS['nextgen-pi2'],HOSTS['nextgen-pi3'],'--run-id',run_id,
-              '--policy',request['policy'],'--duration',str(request['duration_s']),'--key',self.key,'--iperf',self.iperf,
-              '--config-template',str(ROOT/'traffic/profiles'/(request['profile']+'.json'))]
-        if request['policy']=='ml':args+=['--model',str(self.model)]
         try:
-            result=self.video.run(run_id,request['duration_s'],request['policy']) if request['profile']=='video' else (self.runner or routed)(args,password=self.password)
-            update=dict(state='complete',message='Traffic finished; logs collected and traffic/controller/health checks passed',result=result)
+            if request['profile']=='challenge':result=self.challenge.run(run_id,request['duration_s'],request['policy'],request['scenario'],request['workload'],request['seed'],active_streams=request.get('active_streams',[1,2,3]))
+            elif request['profile']=='challenge_compare':
+                from .challenge_study import comparison
+                result=comparison(self.challenge,run_id,request['duration_s'],active_streams=request.get('active_streams',[1,2,3]))
+            elif request['profile']=='video':result=self.video.run(run_id,request['duration_s'],request['policy'])
+            else:
+                from .routed import main as routed
+                args=['--hosts',HOSTS['nextgen-pi1'],HOSTS['nextgen-pi2'],HOSTS['nextgen-pi3'],'--run-id',run_id,'--policy',request['policy'],'--duration',str(request['duration_s']),'--key',self.key,'--iperf',self.iperf,'--config-template',str(ROOT/'traffic/profiles'/(request['profile']+'.json'))]
+                if request['policy']=='ml':args+=['--model',str(self.model)]
+                result=(self.runner or routed)(args,password=self.password)
+            update=dict(state='complete' if result.get('complete',True) else 'stopped',message='Experiment finished; original evidence collected and validated' if result.get('complete',True) else 'Comparison stopped between runs; accepted evidence retained',result=result)
         except (Exception,SystemExit) as exc:
-            # Full diagnostic stays in local evidence, not in a browser traceback.
-            update=dict(state='failed',message='Run failed; preserve and inspect its local evidence')
-            write_json(ROOT/'results/dashboard-errors'/(run_id+'.json'),dict(run_id=run_id,error=str(exc),utc=utc()))
+            update=dict(state='failed',message='Run failed; preserve and inspect its local evidence');write_json(ROOT/'results/dashboard-errors'/(run_id+'.json'),dict(run_id=run_id,error=str(exc),utc=utc()))
         with self.lock:self.job.update(update,finished_utc=utc())
 
 SNAPSHOT = '''import json,time
 from pathlib import Path
-root=Path('results/controller')
-dirs=sorted((p for p in root.glob('*') if p.is_dir() and (p/'controller_manifest.json').exists()),key=lambda p:p.stat().st_mtime)
+roots=[Path('results/controller'),Path('results/challenge-controller')]
+dirs=sorted((p for root in roots for p in root.glob('*') if p.is_dir() and (p/'controller_manifest.json').exists()),key=lambda p:p.stat().st_mtime)
 out=dict(controller_mono_ns=time.monotonic_ns(),run=None)
 if dirs:
  p=dirs[-1];out['run']=json.loads((p/'controller_manifest.json').read_text());out['reports']={}
@@ -110,6 +128,8 @@ def main():
     control=RunControl(a.key,a.iperf,a.model,getpass.getpass('Controller sudo password (memory only; never entered in the webpage): ') if a.enable_runs else None)
     from .video_demo import VideoDemo
     control.video=VideoDemo(a.key,control.password)
+    from .challenge_demo import ChallengeDemo
+    control.challenge=ChallengeDemo(a.key,control.password)
     def check_nodes():
         while not stop.is_set():
             control.update_nodes(health.sweep(list(HOSTS.values()),a.key));stop.wait(5)
@@ -126,10 +146,18 @@ def main():
             body=json.dumps(value).encode();self.send_response(code);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
         def do_POST(self):
             if not self.local_request(True):self.respond(403,dict(error='Local page authorization required'));return
-            if self.path!='/api/run':self.respond(404,dict(error='Unknown action'));return
+            if self.path not in ('/api/run','/api/challenge/browser','/api/challenge/cancel'):self.respond(404,dict(error='Unknown action'));return
             try:
                 length=int(self.headers.get('Content-Length','0'))
-                if not 0<length<=2048:raise ValueError('Invalid request size')
+                if not 0<length<=4096:raise ValueError('Invalid request size')
+                if self.path=='/api/challenge/cancel':
+                    job=control.status()['job']
+                    if not job or job['state']!='running' or job['profile']!='challenge_compare':raise ValueError('No in-app comparison is active')
+                    control.challenge.cancel_requested.set();self.respond(200,dict(stop_after_current_run=True));return
+                if self.path=='/api/challenge/browser':
+                    rx=control.challenge.rx
+                    if rx is None:raise ValueError('No challenge run')
+                    rx.browser_report(json.loads(self.rfile.read(length)));self.respond(200,dict(recorded=True));return
                 with lock:observed_run=state.get('run') or {}
                 own_job=control.status()['job'] or {}
                 if observed_run and not observed_run.get('complete') and observed_run.get('run_id')!=own_job.get('run_id'):raise ValueError('Another controller experiment is active')
@@ -137,6 +165,38 @@ def main():
             except (ValueError,TypeError):self.respond(400,dict(error='Run could not start. Check SSH/power status, run settings and whether another run is active.'))
         def do_GET(self):
             if not self.local_request():self.respond(403,dict(error='Use the local dashboard address'));return
+            if self.path=='/api/challenge/status':
+                response=control.challenge.status();response.update(control.status())
+                with lock:observed_run=state.get('run') or {}
+                response['external_run_active']=bool(observed_run and not observed_run.get('complete') and observed_run.get('run_id')!=(response.get('job') or {}).get('run_id') and (response.get('job') or {}).get('state')!='running')
+                self.respond(200,response);return
+            if self.path.startswith('/api/challenge/frame/'):
+                try:
+                    url=urlsplit(self.path);stream=int(url.path.split('/')[-1]);query=parse_qs(url.query);after=int(query.get('after',['-1'])[0]);rx=control.challenge.rx
+                    if stream not in (1,2,3) or not -1<=after<=20000 or rx is None or query.get('run_id',[''])[0]!=rx.run_id:raise ValueError('No matching frame')
+                    frame=rx.frame(stream,after)
+                    if frame is None:self.send_response(204);self.send_header('Cache-Control','no-store');self.end_headers();return
+                    body=frame['jpeg'];self.send_response(200);self.send_header('Content-Type','image/jpeg');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)))
+                    for name,key in [('X-Frame-Seq','seq'),('X-Source-Index','index'),('X-Quality-Level','quality'),('X-Run-ID','run_id')]:self.send_header(name,str(frame[key]))
+                    self.end_headers();self.wfile.write(body);return
+                except (ValueError,TypeError):self.respond(404,dict(error='No matching frame'));return
+            if self.path.startswith('/api/challenge/reference/'):
+                try:
+                    fields=urlsplit(self.path).path.split('/');stream=int(fields[-2]);index=int(fields[-1])
+                    if stream not in (1,2,3) or not 0<=index<96:raise ValueError()
+                    body=(ROOT/'media/video-v2'/str(stream)/f'frame_{index:04d}.jpg').read_bytes()
+                    self.send_response(200);self.send_header('Content-Type','image/jpeg');self.send_header('Cache-Control','private,max-age=3600');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
+                except (ValueError,OSError):self.send_error(404);return
+            if self.path.startswith('/challenge/report/') or self.path.startswith('/challenge/comparison/'):
+                try:
+                    fields=urlsplit(self.path).path.split('/');kind,run_id,name=fields[2:]
+                    from .common import identifier
+                    identifier(run_id)
+                    if name not in ('report.html','comparison.csv','comparison.json','metrics.json','comparison.svg'):raise ValueError()
+                    directory=ROOT/'results'/('challenge' if kind=='report' else 'challenge-comparisons')/run_id
+                    body=(directory/name).read_bytes();mime='text/html; charset=utf-8' if name.endswith('.html') else 'text/csv' if name.endswith('.csv') else 'image/svg+xml' if name.endswith('.svg') else 'application/json'
+                    self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
+                except (ValueError,OSError):self.send_error(404);return
             if self.path.startswith('/api/video/panel/'):
                 try:
                     stream=int(self.path.split('/')[-1].split('?')[0]);rx=control.video.rx
@@ -162,8 +222,8 @@ def main():
                 response['profiles']={name:json.loads((ROOT/'traffic/profiles'/(name+'.json')).read_text()) for name in ('light','mixed','burst')}
                 body=json.dumps(response).encode()
                 mime='application/json'
-            elif self.path in ('/','/index.html','/video','/traffic'):
-                body=Path(__file__).with_name('dashboard.html' if self.path=='/traffic' else 'video_dashboard.html').read_bytes();mime='text/html; charset=utf-8'
+            elif self.path in ('/','/index.html','/challenge','/video','/traffic'):
+                body=Path(__file__).with_name('dashboard.html' if self.path=='/traffic' else 'video_dashboard.html' if self.path=='/video' else 'challenge_dashboard.html').read_bytes();mime='text/html; charset=utf-8'
             else:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
         def log_message(self,*args):pass
