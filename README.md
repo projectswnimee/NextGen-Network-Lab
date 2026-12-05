@@ -26,7 +26,7 @@ The experimental random-forest RTT predictor was trained and exported with numer
 | Orchestration | Windows PowerShell/Python deployment, bounded controller execution, collection and validation |
 | Recovery | Persistent hotspot/DHCP/routing and generator reconnect timers |
 | ML | Causal ACK-batch features, disjoint whole-run splits, baselines, JSON forest export and replay checks |
-| Dashboard | Read-only localhost view of controller measurements, class floors, RTT and forecasts |
+| Dashboard | Verified per-Pi SSH status, measurements, traffic descriptions and optional bounded traffic controls on localhost |
 
 Pi application/inference code uses the standard library. Laptop training/plotting dependencies are pinned in requirements-ml.txt. iPerf2 and Linux networking utilities are separate system tools.
 
@@ -58,7 +58,7 @@ Python 3.10+ is required; the tested Pi image uses Python 3.13.5. From the repos
 python -m unittest discover -s tests -v
 ```
 
-These 19 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection and portable-model parity. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
+These 23 checks need no Pi hardware. They use labelled artificial cases and localhost traffic to exercise deadline accounting, delayed/dropped/duplicate ACKs, invalid identities, interrupted runs, controller staleness/hold, subnet/interface guards, shaping reapplication, causal features, missing labels, health rejection, portable-model parity, dashboard origin/token protection, SSH identity/staleness and bounded single-run controls. The optional sklearn parity check skips when training dependencies are absent. They are not network-performance measurements.
 
 ## Hardware experiments
 
@@ -83,6 +83,8 @@ python -m lab.routed --hosts 10.77.10.110 --controller 10.77.20.1 --receiver 10.
 The launcher runs command, sensor and bulk on each selected generator. Confirm another laptop's actual OS/config before applying Windows-specific commands. The 5 December combined acceptance passed with all three current generator addresses; DHCP addresses still need checking before future runs.
 
 For the experimental study, model, feature/label contract and exact reproduction commands, read [the experimental ML protocol](traffic/experimental-ml.md). On the configured laptop, launch the read-only live dashboard with `./scripts/start-dashboard.ps1`, then open `http://127.0.0.1:8765`. Keep dashboard polling off during research collection unless it is part of the protocol. Fixed/reactive remain the baselines; ML requires explicit selection and a supplied frozen JSON model.
+
+The dashboard now also shows independently verified SSH status for every Pi (green connected, red failed, amber checking/stale). To enable its bounded **Start traffic** button, run `./scripts/start-dashboard.ps1 -EnableRuns`; enter the controller sudo password in that terminal once, never in the webpage. It stays in process memory. Choose a profile, policy and 10–60 second duration. All four SSH identities/current power checks must pass, only one run may run at once, and real logs are saved/validated by the existing launcher. These interactive runs include dashboard polling and should be kept separate from research collection. The traffic table describes synthetic command/sensor/bulk payloads; no actual video or image is sent. A green SSH indicator does not mean measurements are fresh—live versus historical measurements are labelled separately.
 
 ## Individual acceptance evidence
 
