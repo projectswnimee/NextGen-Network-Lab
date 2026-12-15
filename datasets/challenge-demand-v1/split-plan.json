@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "fixture": false,
+  "created_utc": "2026-12-05T14:07:31.965748Z",
+  "splits": {
+    "train": [
+      "CH_DATA_20261205_1",
+      "CH_DATA_20261205_2"
+    ],
+    "validation": [
+      "CH_DATA_20261205_3",
+      "CH_DATA_20261205_4"
+    ],
+    "test": [
+      "CH_DATA_20261205_5",
+      "CH_DATA_20261205_6"
+    ]
+  },
+  "runs": [
+    {
+      "run_id": "CH_DATA_20261205_1",
+      "split": "train",
+      "workload": "waves",
+      "seed": 31
+    },
+    {
+      "run_id": "CH_DATA_20261205_2",
+      "split": "train",
+      "workload": "bursts",
+      "seed": 32
+    },
+    {
+      "run_id": "CH_DATA_20261205_3",
+      "split": "validation",
+      "workload": "waves",
+      "seed": 81
+    },
+    {
+      "run_id": "CH_DATA_20261205_4",
+      "split": "validation",
+      "workload": "bursts",
+      "seed": 82
+    },
+    {
+      "run_id": "CH_DATA_20261205_5",
+      "split": "test",
+      "workload": "steps",
+      "seed": 901
+    },
+    {
+      "run_id": "CH_DATA_20261205_6",
+      "split": "test",
+      "workload": "surprise",
+      "seed": 902
+    }
+  ],
+  "duration_s": 30,
+  "scenario": "steady",
+  "policy": "fixed",
+  "target": "Observed unadapted nominal demand counters; never future scheduled inputs",
+  "held_out_workloads": [
+    "steps",
+    "surprise"
+  ]
+}

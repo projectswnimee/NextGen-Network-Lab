@@ -1,0 +1,43 @@
+{
+  "model": {
+    "format": "nextgen_challenge_demand_v1",
+    "features": [
+      "rate_lag2",
+      "rate_lag1",
+      "rate_now"
+    ],
+    "units": "Mbit/s",
+    "target": "Next >=1-second source nominal-wire-demand counter rate, before intentional quality/frame adaptation",
+    "sklearn_version": "1.9.1",
+    "max_depth": 5,
+    "n_estimators": 48,
+    "min_samples_leaf": 8,
+    "seed": 20261205
+  },
+  "metrics": {
+    "train": {
+      "n": 327,
+      "model_mae_mbps": 0.15820858749963476,
+      "persistence_mae_mbps": 0.20688862996763868,
+      "trend_mae_mbps": 0.2168488707600055,
+      "training_mean_mae_mbps": 0.4678085768439005,
+      "portable_max_abs_difference": 8.881784197001252e-16
+    },
+    "validation": {
+      "n": 323,
+      "model_mae_mbps": 0.18416528444809638,
+      "persistence_mae_mbps": 0.1901293345240124,
+      "trend_mae_mbps": 0.19204679598989532,
+      "training_mean_mae_mbps": 0.4494124170996766,
+      "portable_max_abs_difference": 8.881784197001252e-16
+    },
+    "test": {
+      "n": 291,
+      "model_mae_mbps": 0.3495201139048988,
+      "persistence_mae_mbps": 0.3007809139289061,
+      "trend_mae_mbps": 0.34059805580142327,
+      "training_mean_mae_mbps": 0.5355190091486357,
+      "portable_max_abs_difference": 8.881784197001252e-16
+    }
+  }
+}
